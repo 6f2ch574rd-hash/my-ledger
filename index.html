@@ -627,7 +627,7 @@ html[data-look="glass"] .cic,html[data-look="glass"] .cat:not(.on) .b{background
   --spec:.5;--rim1:rgba(255,255,255,.95);--rim2:rgba(255,255,255,.55);
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-@media (prefers-color-scheme: dark){:root{--spec:.16;--rim1:rgba(255,255,255,.42);--rim2:rgba(255,255,255,.18);}}
+@media (prefers-color-scheme: dark){:root{--spec:.24;--rim1:rgba(255,255,255,.42);--rim2:rgba(255,255,255,.18);}}
 html[data-look="glass"] .card,html[data-look="glass"] .group{position:relative;isolation:isolate;}
 html[data-look="glass"] .card::before,html[data-look="glass"] .group::before{
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
@@ -1719,6 +1719,7 @@ function setLook(v){
   const nv=['glass','frost'].includes(v)?v:'std';if(curLook()===nv){if(settings.look!==nv){settings.look=nv;saveSettings();}return;}
   if(darkMQ.matches&&settings.darkFrost!==false&&nv!=='frost'){settings.darkFrost=false;setTimeout(()=>toast('已關閉「深色模式自動用毛玻璃」'),350);}
   settings.look=nv;saveSettings();haptic();
+  if(nv!=='std'&&tiltWanted()&&!tiltOn)startTilt(true,true).then(ok=>{if(ok===false){settings.tilt=false;saveSettings();}});
   // 先讓選取塊滑過去，再換外觀
   const root=$('setStack');if(root){qsa('[data-segkey="look"] button',root).forEach(b=>b.classList.toggle('on',b.dataset.look===nv));syncSegs(root);}
   lookTransition(()=>{applyLook();syncLookUI();},reduceMotion()?0:300);
@@ -2235,9 +2236,19 @@ let _pushStateSig='';
 let _clearedNag='';
 function clearNagNotes(){const t=today();if(_clearedNag===t||!('serviceWorker' in navigator))return;_clearedNag=t;
   navigator.serviceWorker.ready.then(r=>r.getNotifications?r.getNotifications():[]).then(ns=>ns.forEach(n=>{if(/^ledger-nag/.test(n.tag||''))n.close();})).catch(()=>{});}
+/* 給推播文案用的帳本摘要：上一筆、最近 30 天平均一天、這個月支出、這個月最大分類（只存在手機上） */
+function pushStats(){try{
+  const t=today(),m=t.slice(0,7),f30=ymd(addDays(parseD(t),-29)),cat={};let last=null,mon=0,s30=0;
+  for(const r of ledgerTx()){if(r.type!=='expense'||r.payOf||r.synthetic||!(r.amount>0)||r.date>t)continue;
+    if(!last||r.date>last.date||(r.date===last.date&&(r.createdAt||0)>(last.createdAt||0)))last=r;
+    if(r.date.slice(0,7)===m){mon+=r.amount;cat[r.category]=(cat[r.category]||0)+r.amount;}
+    if(r.date>=f30)s30+=r.amount;}
+  const top=Object.entries(cat).sort((a,b)=>b[1]-a[1])[0];
+  return {ln:last?String((last.name||'').trim()||catName(last.category)).slice(0,20):'',la:last?Math.round(last.amount):0,avg:Math.round(s30/30),mon:Math.round(mon),top:top?catName(top[0]):''};
+}catch(e){return {};}}
 function pushState(st){
   if(PREVIEW||!('caches' in window))return;
-  st=st||nagState();const data={last:st.logged?today():st.last,level:st.c.level,any:!!st.any,on:!!st.c.on};
+  st=st||nagState();const data={last:st.logged?today():st.last,level:st.c.level,any:!!st.any,on:!!st.c.on,s:pushStats()};
   if(pushOn()&&settings.push){data.api=PUSH_API;data.id=settings.push.id;data.token=settings.push.token;}
   if(st.logged)clearNagNotes();
   const sig=JSON.stringify(data);if(sig===_pushStateSig)return;_pushStateSig=sig;
@@ -2909,7 +2920,7 @@ function renderSettingsRoot(){
     ${rowToggle('darkFrost','paint','indigo','深色模式自動用毛玻璃',settings.darkFrost!==false)}
     <div class="srow"><div class="top">導航玻璃感<span>${SLIDERS.navGlass.label(SLIDERS.navGlass.get())}</span></div>${sliderHTML('navGlass',SLIDERS.navGlass.get(),'導航玻璃感')}</div>
     <div class="glassonly${curLook()==='std'?' off':''}"><div class="wrap"><div class="srow"><div class="top">卡片玻璃透明度<span>${SLIDERS.glassLevel.label(SLIDERS.glassLevel.get())}</span></div>${sliderHTML('glassLevel',SLIDERS.glassLevel.get(),'玻璃透明度')}</div>
-    ${rowToggle('tilt','wave','indigo','光影跟著手機傾斜',!!settings.tilt)}
+    ${rowToggle('tilt','wave','indigo','光影跟著手機傾斜',tiltWanted())}
     ${rowNav('wall','photo','pink','背景',wallLabel())}</div></div>
     ${rowToggle('muted','paint','gray','低飽和模式',!!settings.muted)}
     ${rowNav('theme','paint','teal','主題色與圖示',themeDot()+esc(themeName()))}</div>
@@ -3139,7 +3150,7 @@ async function toggleSetting(key,on,input){
   if(key==='darkFrost'){settings.darkFrost=on;saveSettings();lookTransition(()=>{applyLook();syncLookUI();},reduceMotion()?0:300);return;}
   if(key==='muted'){settings.muted=on;saveSettings();lookTransition(()=>{applyMuted();applyWall();},reduceMotion()?0:300);return;}
   if(key==='sound'){settings.sound=on;saveSettings();if(on)playTick();return;}
-  if(key==='tilt'){if(on){const ok=await startTilt(true);settings.tilt=ok;if(!ok&&input)input.checked=false;}else{stopTilt();settings.tilt=false;}saveSettings();return;}
+  if(key==='tilt'){if(on){const ok=await startTilt(true);settings.tilt=!!ok;if(!ok&&input)input.checked=false;}else{stopTilt();settings.tilt=false;}saveSettings();return;}
   if(key==='pass'){
     if(on){const code=await passFlow('set');if(code){settings.pass=code;saveSettings();toast('已開啟密碼鎖');}}
     else{const i=await actionSheet({title:'關閉密碼鎖？',message:'關閉後，打開 App 不需要輸入密碼，Face ID 解鎖也會一起關閉。',actions:[{label:'關閉密碼鎖',style:'destructive'}]});
@@ -3337,13 +3348,31 @@ function setLight(x,y,ang){tiltVals={x,y,ang};if(tiltRAF)return;tiltRAF=requestA
 function onOrient(e){if(e.gamma==null)return;const g=Math.max(-40,Math.min(40,e.gamma)),b=Math.max(0,Math.min(90,e.beta||45));
   setLight(50+g*1.6,(b-45)*1.4,135+g*1.4);}
 function onPointerLight(e){if(e.pointerType!=='mouse')return;setLight(e.clientX/innerWidth*100,e.clientY/innerHeight*60-10,110+e.clientX/innerWidth*50);}
-async function startTilt(fromUser){
-  if(tiltOn)return true;
-  if(fromUser&&window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){
-    const fine=!!(window.matchMedia&&matchMedia('(pointer: fine)').matches);
-    try{const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'&&!fine){toast('沒有取得動作感測權限');return false;}}catch(e){if(!fine){toast('需要在 Safari 允許「動作與方向」');return false;}}
+/* 光影跟著手機傾斜（預設開啟）。iPhone 每次打開 App 都要在「使用者點一下」的當下重新要一次動作感測權限，
+   之前就允許過的話不會再跳視窗；以前開機時直接標成已開啟，結果收不到感測資料，所以光影不會動。 */
+let tiltPerm=false,_tiltArmed=false;
+const tiltWanted=()=>settings.tilt!==false;
+const tiltNeedsPerm=()=>!!(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function');
+async function startTilt(fromUser,quiet){
+  const fine=!!(window.matchMedia&&matchMedia('(pointer: fine)').matches);   // 用滑鼠的電腦：光影跟著滑鼠，不用要權限
+  if(tiltNeedsPerm()&&!tiltPerm&&!fine){
+    if(!fromUser)return false;
+    try{const r=await DeviceOrientationEvent.requestPermission();
+      if(r==='granted')tiltPerm=true;else if(!fine){if(!quiet)toast('沒有取得動作感測權限');return false;}}
+    catch(e){if(!fine){if(!quiet)toast('需要在 Safari 允許「動作與方向」');return null;}}
   }
+  if(tiltOn)return true;
   window.addEventListener('deviceorientation',onOrient);window.addEventListener('pointermove',onPointerLight,{passive:true});tiltOn=true;return true;
+}
+/* 打開 App 後第一次點畫面時，順便把感測打開（要用玻璃或毛玻璃外觀才有光影） */
+function tiltArm(){
+  if(_tiltArmed)return;_tiltArmed=true;
+  const f=async()=>{['touchend','click'].forEach(ev=>window.removeEventListener(ev,f,true));
+    if(!tiltWanted()||tiltOn||curLook()==='std'){_tiltArmed=false;return;}
+    const ok=await startTilt(true,true);
+    if(ok===false){settings.tilt=false;saveSettings();}   // 使用者拒絕了：記住，不要每次都問
+    if(ok===null)_tiltArmed=false;};                         // 這次不算點擊手勢：下次點再試
+  ['touchend','click'].forEach(ev=>window.addEventListener(ev,f,true));
 }
 function stopTilt(){window.removeEventListener('deviceorientation',onOrient);window.removeEventListener('pointermove',onPointerLight);tiltOn=false;
   const r=document.documentElement.style;['--lx','--ly','--rim-a'].forEach(v=>r.removeProperty(v));}
@@ -4045,7 +4074,7 @@ async function nagCalendar(){
    ===================================================================== */
 (function boot(){
   initTheme();applyLook();applyMuted();applyWall();applyGlassLevel();applyNavGlass();fitSafe();setTimeout(fitSafe,400);
-  if(settings.tilt)startTilt(false);
+  if(tiltWanted()){startTilt(false);tiltArm();}
   saveSettings();
   qsa('#rangeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===stRange));
   switchTab('home',true);
