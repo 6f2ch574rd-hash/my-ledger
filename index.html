@@ -352,9 +352,9 @@ html[data-nohap] .hap-ov{display:none;}
 .tabbar,.fab{background:var(--lg-bg);-webkit-backdrop-filter:var(--lg-filter);backdrop-filter:var(--lg-filter);box-shadow:var(--lg-shadow),var(--lg-rim),var(--lg-depth);isolation:isolate;}
 .tabbar::before,.fab::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
   background:linear-gradient(180deg,var(--lg-hi) 0,transparent 38%),linear-gradient(0deg,color-mix(in srgb,var(--lg-hi) 70%,transparent) 0,transparent 22%),
-    radial-gradient(70% 90% at 18% -10%,var(--lg-hi),transparent 60%),radial-gradient(60% 80% at 100% 120%,var(--lg-hi),transparent 60%);}
+    radial-gradient(70% 90% at var(--lx,18%) -10%,var(--lg-hi),transparent 60%),radial-gradient(60% 80% at calc(100% - var(--lx,18%) + 18%) 120%,var(--lg-hi),transparent 60%);}
 .tabbar::after,.fab::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1.5px;
-  background:linear-gradient(135deg,var(--lg-edge1),transparent 30%,transparent 70%,var(--lg-edge2));
+  background:linear-gradient(var(--rim-a,135deg),var(--lg-edge1),transparent 30%,transparent 70%,var(--lg-edge2));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
   mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);}
 .tabbar{position:absolute;z-index:50;left:16px;right:calc(16px + var(--tab-h) + 10px);
@@ -699,8 +699,13 @@ html[data-frost] .card,html[data-frost] .group{
   -webkit-backdrop-filter:blur(48px) saturate(180%);backdrop-filter:blur(48px) saturate(180%);
   box-shadow:inset 0 0 0 .5px rgba(255,255,255,.55),0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.06);}
 @media (prefers-color-scheme: dark){html[data-frost] .card,html[data-frost] .group{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.3);}}
-html[data-frost] .card::before,html[data-frost] .group::before{background:var(--frost-grain);}
-html[data-frost] .card::after,html[data-frost] .group::after{display:none;}
+/* 毛玻璃也有會跟著手機角度移動的反光（深色模式預設是毛玻璃，以前這裡只有顆粒、沒有反光，所以傾斜看不出變化） */
+html[data-frost]{--fspec:.42;--frim1:rgba(255,255,255,.75);--frim2:rgba(255,255,255,.3);}
+@media (prefers-color-scheme: dark){html[data-frost]{--fspec:.13;--frim1:rgba(255,255,255,.34);--frim2:rgba(255,255,255,.12);}}
+html[data-frost] .card::before,html[data-frost] .group::before{
+  background:radial-gradient(120% 85% at var(--lx) var(--ly),rgba(255,255,255,var(--fspec)),transparent 62%),var(--frost-grain);}
+html[data-frost] .card::after,html[data-frost] .group::after{display:block;
+  background:linear-gradient(var(--rim-a),var(--frim1),rgba(255,255,255,.04) 38%,rgba(255,255,255,.02) 66%,var(--frim2));}
 html[data-frost] .sheet .panel{background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(50px) saturate(180%);backdrop-filter:blur(50px) saturate(180%);}
 /* 霧面上的文字用「鮮明」層級，維持可讀性 */
 html[data-frost]{--label2:rgba(40,40,46,.72);}
