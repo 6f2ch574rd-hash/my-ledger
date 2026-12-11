@@ -623,7 +623,7 @@ html[data-look="glass"] .cic,html[data-look="glass"] .cat:not(.on) .b{background
 }
 /* ============ 更真實的玻璃：邊緣反光＋內光＋細微顆粒＋會移動的高光 ============ */
 :root{
-  --lx:22%;--ly:0%;--rim-a:135deg;
+  --lx:26%;--ly:-6%;--rim-a:150deg;
   --spec:.5;--rim1:rgba(255,255,255,.95);--rim2:rgba(255,255,255,.55);
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -631,7 +631,7 @@ html[data-look="glass"] .cic,html[data-look="glass"] .cat:not(.on) .b{background
 html[data-look="glass"] .card,html[data-look="glass"] .group{position:relative;isolation:isolate;}
 html[data-look="glass"] .card::before,html[data-look="glass"] .group::before{
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
-  background:radial-gradient(110% 70% at var(--lx) var(--ly),rgba(255,255,255,calc(var(--spec) * var(--lk,1))),transparent 58%),
+  background:radial-gradient(110% 70% at var(--lx) var(--ly),rgba(255,255,255,var(--spec)),transparent 58%),radial-gradient(80% 55% at 92% 118%,rgba(255,255,255,calc(var(--spec) * .32)),transparent 62%),
     linear-gradient(180deg,rgba(255,255,255,.14),transparent 35%),var(--grain);}
 html[data-look="glass"] .card::after,html[data-look="glass"] .group::after{
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;padding:1px;
@@ -698,11 +698,11 @@ html[data-frost] .card,html[data-frost] .group{
   -webkit-backdrop-filter:blur(48px) saturate(180%);backdrop-filter:blur(48px) saturate(180%);
   box-shadow:inset 0 0 0 .5px rgba(255,255,255,.55),0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.06);}
 @media (prefers-color-scheme: dark){html[data-frost] .card,html[data-frost] .group{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.3);}}
-/* 毛玻璃也有會跟著手機角度移動的反光（深色模式預設是毛玻璃，以前這裡只有顆粒、沒有反光，所以傾斜看不出變化） */
+/* 毛玻璃的固定打光：左上主光＋右下淡淡的反射光，加上邊緣反光，讓卡片有厚度 */
 html[data-frost]{--fspec:.42;--frim1:rgba(255,255,255,.75);--frim2:rgba(255,255,255,.3);}
 @media (prefers-color-scheme: dark){html[data-frost]{--fspec:.13;--frim1:rgba(255,255,255,.34);--frim2:rgba(255,255,255,.12);}}
 html[data-frost] .card::before,html[data-frost] .group::before{
-  background:radial-gradient(120% 85% at var(--lx) var(--ly),rgba(255,255,255,calc(var(--fspec) * var(--lk,1))),transparent 62%),var(--frost-grain);}
+  background:radial-gradient(120% 85% at var(--lx) var(--ly),rgba(255,255,255,var(--fspec)),transparent 62%),radial-gradient(80% 55% at 92% 118%,rgba(255,255,255,calc(var(--fspec) * .35)),transparent 62%),var(--frost-grain);}
 html[data-frost] .card::after,html[data-frost] .group::after{display:block;
   background:linear-gradient(var(--rim-a),var(--frim1),rgba(255,255,255,.04) 38%,rgba(255,255,255,.02) 66%,var(--frim2));}
 html[data-frost] .sheet .panel{background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(50px) saturate(180%);backdrop-filter:blur(50px) saturate(180%);}
@@ -1729,7 +1729,6 @@ function setLook(v){
   const nv=['glass','frost'].includes(v)?v:'std';if(curLook()===nv){if(settings.look!==nv){settings.look=nv;saveSettings();}return;}
   if(darkMQ.matches&&settings.darkFrost!==false&&nv!=='frost'){settings.darkFrost=false;setTimeout(()=>toast('已關閉「深色模式自動用毛玻璃」'),350);}
   settings.look=nv;saveSettings();haptic();
-  if(nv!=='std'&&tiltWanted()&&!tiltOn&&settings.tiltPerm!=='denied'&&!reduceMotion())startTilt(true,true).then(ok=>{if(ok===false){settings.tilt=false;saveSettings();}});
   // 先讓選取塊滑過去，再換外觀
   const root=$('setStack');if(root){qsa('[data-segkey="look"] button',root).forEach(b=>b.classList.toggle('on',b.dataset.look===nv));syncSegs(root);}
   lookTransition(()=>{applyLook();syncLookUI();},reduceMotion()?0:300);
@@ -2930,7 +2929,6 @@ function renderSettingsRoot(){
     ${rowToggle('darkFrost','paint','indigo','深色模式自動用毛玻璃',settings.darkFrost!==false)}
     <div class="srow"><div class="top">導航玻璃感<span>${SLIDERS.navGlass.label(SLIDERS.navGlass.get())}</span></div>${sliderHTML('navGlass',SLIDERS.navGlass.get(),'導航玻璃感')}</div>
     <div class="glassonly${curLook()==='std'?' off':''}"><div class="wrap"><div class="srow"><div class="top">卡片玻璃透明度<span>${SLIDERS.glassLevel.label(SLIDERS.glassLevel.get())}</span></div>${sliderHTML('glassLevel',SLIDERS.glassLevel.get(),'玻璃透明度')}</div>
-    ${rowToggle('tilt','wave','indigo','光影跟著手機傾斜',tiltWanted())}
     ${rowNav('wall','photo','pink','背景',wallLabel())}</div></div>
     ${rowToggle('muted','paint','gray','低飽和模式',!!settings.muted)}
     ${rowNav('theme','paint','teal','主題色與圖示',themeDot()+esc(themeName()))}</div>
@@ -3160,8 +3158,6 @@ async function toggleSetting(key,on,input){
   if(key==='darkFrost'){settings.darkFrost=on;saveSettings();lookTransition(()=>{applyLook();syncLookUI();},reduceMotion()?0:300);return;}
   if(key==='muted'){settings.muted=on;saveSettings();lookTransition(()=>{applyMuted();applyWall();},reduceMotion()?0:300);return;}
   if(key==='sound'){settings.sound=on;saveSettings();if(on)playTick();return;}
-  if(key==='tilt'){if(on){if(settings.tiltPerm==='denied')delete settings.tiltPerm;const ok=await startTilt(true);settings.tilt=!!ok;if(!ok&&input)input.checked=false;
-      if(ok===false&&settings.tiltPerm==='denied')setTimeout(()=>toast('iPhone 記住了「不允許」：要重新加入主畫面才會再問（刪掉前先完整匯出）'),1600);}else{stopTilt();settings.tilt=false;}saveSettings();return;}
   if(key==='pass'){
     if(on){const code=await passFlow('set');if(code){settings.pass=code;saveSettings();toast('已開啟密碼鎖');}}
     else{const i=await actionSheet({title:'關閉密碼鎖？',message:'關閉後，打開 App 不需要輸入密碼，Face ID 解鎖也會一起關閉。',actions:[{label:'關閉密碼鎖',style:'destructive'}]});
@@ -3353,98 +3349,7 @@ function applyNavGlass(){
   const L=Math.max(0,Math.min(100,Number(settings.navGlass??60))),r=document.documentElement.style;
   r.setProperty('--nav-a',(0.8-L*0.0064).toFixed(3));r.setProperty('--nav-blur',(3+(100-L)*0.2).toFixed(1)+'px');r.setProperty('--nav-rim',(0.55+L*0.0045).toFixed(3));
 }
-/* =====================================================================
-   光影跟著手機傾斜
-   ・權限只問一次：開 App 時先直接聽感測器，iPhone 有記住授權就馬上動，不跳視窗；
-     收不到資料才在使用者第一次點畫面時要權限（之前允許過的話 iPhone 會直接通過、不跳視窗）。
-     被拒絕就記下來不再問；設定頁的開關可以重新要。
-   ・像真的光：陀螺儀角速度先往前推（低延遲），再用方向角慢慢拉回（互補濾波、不會飄），
-     最後交給彈簧＋阻尼（有一點慣性、會微微超過再停住）。握手機的角度會慢慢當成新的「正中間」。
-   ・省電：靜止就停掉動畫迴圈；切到背景暫停；「減少動態效果」時不動。每幀只寫根元素的 4 個變數。
-   ===================================================================== */
-const TL={raf:0,last:0,src:'',ox:0,oy:0,hasO:false,rx:0,ry:0,rT:0,bx:null,by:null,ex:0,ey:0,
-  px:0,py:0,vx:0,vy:0,tx:0,ty:0,lastIn:0,out:{},probe:0,frames:0,listening:false};
-let tiltOn=false;
-const tiltWanted=()=>settings.tilt!==false;
-const tiltNeedsPerm=()=>!!(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function');
-const tiltFine=()=>!!(window.matchMedia&&matchMedia('(pointer: fine)').matches);
-const tClamp=(v,a)=>Math.max(-a,Math.min(a,v));
-const tWrap=d=>((d+540)%360)-180;
-function scrAngle(){const o=screen.orientation;let a=o&&typeof o.angle==='number'?o.angle:(typeof window.orientation==='number'?window.orientation:0);return ((a%360)+360)%360;}
-/* 裝置的 beta/gamma 換成螢幕方向：x＝往右傾、y＝往自己倒（橫拿時兩軸互換） */
-function tiltToScreen(b,g){const a=scrAngle();if(a===90)return [b,-g];if(a===270)return [-b,g];if(a===180)return [-g,-b];return [g,b];}
-function tiltKick(){if(TL.raf||reduceMotion()||document.hidden)return;TL.last=performance.now();TL.raf=requestAnimationFrame(tiltStep);}
-function onOrient(e){
-  if(e.beta==null||e.gamma==null)return;
-  if(!tiltOn){tiltOn=true;TL.src='sensor';if(settings.tiltPerm!=='granted'){settings.tiltPerm='granted';saveSettings();}}
-  const [x,y]=tiltToScreen(e.beta,e.gamma),now=performance.now();
-  if(TL.bx==null){TL.bx=x;TL.by=y;TL.ex=0;TL.ey=0;}
-  if(!TL.hasO||Math.abs(tWrap(x-TL.ox))+Math.abs(tWrap(y-TL.oy))>.12){TL.lastIn=now;tiltKick();}   // 感測雜訊不算動
-  TL.ox=x;TL.oy=y;TL.hasO=true;
-}
-function onMotion(e){const r=e.rotationRate;if(!r||r.beta==null||r.gamma==null)return;
-  const [x,y]=tiltToScreen(tClamp(r.beta,720),tClamp(r.gamma,720));TL.rx=x;TL.ry=y;TL.rT=performance.now();
-  if(Math.abs(x)+Math.abs(y)>4){TL.lastIn=TL.rT;tiltKick();}}
-function onPointerLight(e){if(e.pointerType!=='mouse')return;TL.src=TL.src||'mouse';if(TL.src!=='mouse')return;
-  TL.tx=tClamp(e.clientX/innerWidth*2-1,1);TL.ty=tClamp(e.clientY/innerHeight*2-1,1);TL.lastIn=performance.now();tiltKick();}
-function tiltStep(t){
-  TL.raf=0;const now=performance.now(),dt=Math.min(.05,Math.max(.001,(t-TL.last)/1000));TL.last=t;TL.frames++;
-  if(TL.src==='sensor'&&TL.hasO){
-    const relx=tWrap(TL.ox-TL.bx),rely=tWrap(TL.oy-TL.by);
-    if(now-TL.rT<120){TL.ex+=TL.rx*dt;TL.ey+=TL.ry*dt;const k=1-Math.exp(-dt*7);TL.ex+=(relx-TL.ex)*k;TL.ey+=(rely-TL.ey)*k;}
-    else{TL.ex=relx;TL.ey=rely;}
-    const kb=1-Math.exp(-dt/15);TL.bx+=tWrap(TL.ox-TL.bx)*kb;TL.by+=tWrap(TL.oy-TL.by)*kb;   // 握持角度慢慢變成新的正中間
-    TL.tx=tClamp(TL.ex,28)/28;TL.ty=tClamp(TL.ey,28)/28;
-  }
-  // 彈簧＋阻尼（ω≈13、阻尼比 0.68：跟得快、有一點慣性與微微過衝）
-  const W=13,Z=.68,n=Math.ceil(dt/.008),h=dt/n;
-  for(let i=0;i<n;i++){
-    TL.vx+=(W*W*(TL.tx-TL.px)-2*Z*W*TL.vx)*h;TL.px+=TL.vx*h;
-    TL.vy+=(W*W*(TL.ty-TL.py)-2*Z*W*TL.vy)*h;TL.py+=TL.vy*h;}
-  const sp=Math.hypot(TL.vx,TL.vy);
-  const o={lx:28+TL.px*62,ly:4+TL.py*46,ra:135+TL.px*55-TL.py*18,lk:Math.max(.8,Math.min(1.32,.95-TL.py*.12+Math.min(1,sp/3)*.22))};
-  const r=document.documentElement.style,O=TL.out;
-  if(O.lx==null||Math.abs(o.lx-O.lx)>.05||Math.abs(o.ly-O.ly)>.05){r.setProperty('--lx',o.lx.toFixed(2)+'%');r.setProperty('--ly',o.ly.toFixed(2)+'%');O.lx=o.lx;O.ly=o.ly;}
-  if(O.ra==null||Math.abs(o.ra-O.ra)>.1){r.setProperty('--rim-a',o.ra.toFixed(1)+'deg');O.ra=o.ra;}
-  if(O.lk==null||Math.abs(o.lk-O.lk)>.005){r.setProperty('--lk',o.lk.toFixed(3));O.lk=o.lk;}
-  const rest=sp<.004&&Math.abs(TL.tx-TL.px)<.0015&&Math.abs(TL.ty-TL.py)<.0015&&now-TL.lastIn>350;
-  if(!rest)TL.raf=requestAnimationFrame(tiltStep);   // 靜止就停，省電
-}
-function tiltListen(){if(TL.listening)return;TL.listening=true;
-  window.addEventListener('deviceorientation',onOrient);window.addEventListener('devicemotion',onMotion);
-  window.addEventListener('pointermove',onPointerLight,{passive:true});}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(TL.raf){cancelAnimationFrame(TL.raf);TL.raf=0;}}else{TL.bx=null;TL.hasO=false;}});
-window.addEventListener('orientationchange',()=>{TL.bx=null;TL.hasO=false;});
-async function startTilt(fromUser,quiet){
-  if(tiltFine()){tiltListen();tiltOn=true;TL.src='mouse';return true;}   // 電腦：光影跟著滑鼠
-  if(tiltOn&&TL.listening)return true;
-  if(!tiltNeedsPerm()){tiltListen();tiltOn=true;TL.src='sensor';return true;}
-  if(!fromUser){   // 開 App：先聽聽看，iPhone 記得授權的話就直接有資料，不用問
-    tiltListen();clearTimeout(TL.probe);
-    TL.probe=setTimeout(()=>{if(!tiltOn&&tiltWanted()&&settings.tiltPerm!=='denied')tiltArm();},650);
-    return false;}
-  let r;
-  try{r=await DeviceOrientationEvent.requestPermission();}catch(e){return null;}   // 這次不算點擊（例如滑動）：下次點再試
-  try{if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function')DeviceMotionEvent.requestPermission().catch(()=>{});}catch(e){}
-  if(r==='granted'){settings.tiltPerm='granted';saveSettings();tiltListen();tiltOn=true;TL.src='sensor';return true;}
-  settings.tiltPerm='denied';saveSettings();
-  if(!quiet)toast('iPhone 沒有允許「動作與方向」，光影先關掉了');
-  return false;
-}
-/* 收不到感測資料時：等使用者第一次點畫面再要權限（滑動不算點擊，iPhone 規定） */
-let _tiltArmed=false;
-function tiltArm(){
-  if(_tiltArmed)return;_tiltArmed=true;
-  const f=()=>{['touchend','click'].forEach(ev=>window.removeEventListener(ev,f,true));_tiltArmed=false;
-    if(!tiltWanted()||tiltOn||curLook()==='std'||settings.tiltPerm==='denied')return;
-    startTilt(true,true).then(ok=>{if(ok===false){settings.tilt=false;saveSettings();}else if(ok===null)tiltArm();});};
-  ['touchend','click'].forEach(ev=>window.addEventListener(ev,f,true));
-}
-function stopTilt(){
-  window.removeEventListener('deviceorientation',onOrient);window.removeEventListener('devicemotion',onMotion);window.removeEventListener('pointermove',onPointerLight);
-  TL.listening=false;tiltOn=false;TL.src='';TL.bx=null;TL.hasO=false;TL.px=TL.py=TL.vx=TL.vy=TL.tx=TL.ty=0;TL.out={};clearTimeout(TL.probe);
-  if(TL.raf){cancelAnimationFrame(TL.raf);TL.raf=0;}
-  const r=document.documentElement.style;['--lx','--ly','--rim-a','--lk'].forEach(v=>r.removeProperty(v));}
+/* 光影改成固定的「棚燈」打光（左上方柔光＋邊緣反光），不再用陀螺儀，也不用要動作權限 */
 
 /* ---------- 玻璃滑桿元件 ---------- */
 const GLASS_IC_L=`<svg class="gs-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5" fill="currentColor" opacity=".55"/></svg>`;
@@ -4143,7 +4048,6 @@ async function nagCalendar(){
    ===================================================================== */
 (function boot(){
   initTheme();applyLook();applyMuted();applyWall();applyGlassLevel();applyNavGlass();fitSafe();setTimeout(fitSafe,400);
-  if(tiltWanted()&&curLook()!=='std'&&!reduceMotion())startTilt(false);
   saveSettings();
   qsa('#rangeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===stRange));
   switchTab('home',true);
