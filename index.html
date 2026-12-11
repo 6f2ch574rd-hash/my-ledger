@@ -570,7 +570,7 @@ html[data-nohap] .hap-ov{display:none;}
 /* 分頁列：會滑動的選取膠囊 */
 .tab{position:relative;z-index:1;}
 .tabbar .tpill{position:absolute;top:4px;bottom:4px;left:0;width:0;border-radius:calc((var(--tab-h) - 8px) / 2);background:var(--lg-drop);box-shadow:var(--lg-drop-rim);
-  pointer-events:none;transform-origin:50% 50%;will-change:transform,width;}
+  pointer-events:none;transform-origin:0 50%;will-change:transform;}
 .tabbar .tpill.drag{transition:box-shadow .2s;box-shadow:var(--lg-drop-rim),0 6px 18px rgba(0,0,0,.14);
   background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.22));}
 @media (prefers-color-scheme: dark){.tabbar .tpill.drag{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.1));}}
@@ -1550,24 +1550,30 @@ function syncSegs(root){
 /* 分頁列的滑動膠囊：像液體一樣先往目標拉長，再收回定位；也可以按住拖著左右跑 */
 function pillEl(){const bar=qs('.tabbar');if(!bar)return null;let pill=qs('.tpill',bar);
   if(!pill){pill=document.createElement('span');pill.className='tpill';bar.prepend(pill);bar.classList.add('has-pill');}return pill;}
-function setPill(pill,x,w,sx,sy){pill.style.transform=`translateX(${x}px) scale(${sx||1},${sy||1})`;pill.style.width=w+'px';pill._x=x;pill._w=w;}
+// 用 getBoundingClientRect 量小數點位置（offsetLeft 會四捨五入，膠囊會偏 0.5～1px）
+function tabBox(t){const bar=t.parentNode,b=bar.getBoundingClientRect(),r=t.getBoundingClientRect();return {x:r.left-b.left-bar.clientLeft,w:r.width};}
+// 縮放以膠囊中心為準（transform-origin 在左邊，所以自己補位移）
+function setPill(pill,x,w,sx,sy){sx=sx||1;sy=sy||1;pill.style.width=w+'px';pill.style.transform=`translateX(${x-w*(sx-1)/2}px) scale(${sx},${sy})`;pill._x=x;pill._w=w;}
+/* 只動 transform（不動 width），動畫交給 GPU 跑，切頁時就算主執行緒在畫新頁面也不會卡；
+   前緣先走、後緣再追上（中間拉長），最後剛好停在目標上，不會衝過頭再彈回來 */
 function movePill(animated){
   const pill=pillEl();if(!pill)return;
   const on=qs('.tab.on',pill.parentNode);if(!on||!on.offsetWidth)return;
-  const x1=on.offsetLeft,w1=on.offsetWidth,x0=pill._x,w0=pill._w;
-  if(pill._anim){pill._anim.cancel();pill._anim=null;}
-  if(!animated||reduceMotion()||x0==null||!pill.animate||Math.abs(x1-x0)<1){setPill(pill,x1,w1);return;}
-  const right=x1>x0,dist=Math.abs(x1-x0);
-  // 前緣先衝出去、後緣再追上，中間被拉長、略微壓扁；最後帶一點回彈
-  const mid=right?{x:x0+dist*.18,w:(x1+w1)-(x0+dist*.18)-dist*.12}:{x:x1+dist*.12,w:(x0+w0)-dist*.18-(x1+dist*.12)};
-  const over=right?6:-6;
-  const kf=[
-    {transform:`translateX(${x0}px) scale(1,1)`,width:w0+'px'},
-    {transform:`translateX(${mid.x}px) scale(1,.9)`,width:mid.w+'px',offset:.42},
-    {transform:`translateX(${x1+over}px) scale(1,.97)`,width:w1+'px',offset:.78},
-    {transform:`translateX(${x1}px) scale(1,1)`,width:w1+'px'}];
-  setPill(pill,x1,w1);
-  pill._anim=pill.animate(kf,{duration:Math.min(720,440+dist*.8),easing:'cubic-bezier(.3,.7,.2,1)'});
+  const {x:x1,w:w1}=tabBox(on);
+  let x0=pill._x,w0=pill._w;
+  if(pill._anim){   // 動畫跑到一半又點別頁：從現在畫面上的位置接著走，不會先跳回去
+    const st=pill._start;   // 動畫還沒真正開始（手機忙的時候會晚一兩格）：就從起點接著走
+    if(!pill._anim.currentTime&&st){x0=st.x;w0=st.w;}
+    else{try{const m=new DOMMatrixReadOnly(getComputedStyle(pill).transform);if(w0){x0=m.e;w0=w0*m.a;}}catch(e){if(st){x0=st.x;w0=st.w;}}}
+    pill._anim.cancel();pill._anim=null;}
+  if(!animated||reduceMotion()||x0==null||!pill.animate||Math.abs(x1-x0)<.5){setPill(pill,x1,w1);return;}
+  const right=x1>x0,dist=Math.abs(x1-x0),maxS=Math.min(1.5,1+dist/(w1*2));
+  let L=right?x0+dist*.22:x0-dist*.78,R=right?x0+w0+dist*.78:x0+w0-dist*.22;
+  if((R-L)/w1>maxS){const c=(L+R)/2;L=c-w1*maxS/2;R=c+w1*maxS/2;}
+  const T=(x,s,sy)=>`translateX(${x}px) scale(${s},${sy})`;
+  const kf=[{transform:T(x0,w0/w1,1)},{transform:T(L,(R-L)/w1,.92),offset:.45},{transform:T(x1,1,1)}];
+  setPill(pill,x1,w1);pill._start={x:x0,w:w0};
+  pill._anim=pill.animate(kf,{duration:Math.round(280+Math.min(dist,320)*.55),easing:'cubic-bezier(.3,.75,.25,1)'});
   pill._anim.onfinish=()=>{pill._anim=null;};
 }
 /* 按住選取泡泡左右拖：泡泡跟著手指跑，放開就切到那一頁 */
